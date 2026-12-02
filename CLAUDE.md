@@ -16,7 +16,6 @@ This is the **production frontend** for GuestPulse, connecting to the real API a
 - **Hash-based routing** (custom implementation, no React Router dependency despite being installed)
 - **ESLint** for code quality
 - **Export Libraries**: jsPDF, jsPDF-AutoTable, XLSX for report generation
-- **react-markdown** for rendering AI chat assistant responses
 
 ## Key File Locations
 
@@ -38,8 +37,8 @@ This is the **production frontend** for GuestPulse, connecting to the real API a
 
 ### Components (`src/components/`)
 - **`layout/`** - Layout components (Layout, Sidebar, Topbar)
-- **`pages/`** - Page components (LoginPage, DashboardPage, IssuesPage, ChatPage, etc.)
-- **`ui/`** - UI component library (UIPrimitives, UIForm, UIOverlay, GlobalSearch, InteractiveChart, MiniChart, etc.)
+- **`pages/`** - Page components (LoginPage, DashboardPage, IssuesPage, etc.)
+- **`ui/`** - UI component library (UIPrimitives, UIForm, UIOverlay, GlobalSearch, InteractiveChart, etc.)
 - **`reports/`** - Report generation components (`SimpleReportBuilder.jsx` is the one actually routed at `/reports/builder`; `ReportBuilder.tsx` exists but is not currently wired into any route)
 
 ## Development
@@ -100,7 +99,6 @@ window.PulseAPI.Permissions // list
 window.PulseAPI.Stats       // dashboard, byDepartment, byUser, trends
 window.PulseAPI.Reports     // month, year
 window.PulseAPI.Activity    // list
-window.PulseAPI.Chat        // callTool(name, args) - proxies to backend /api/ai/tools/{name}
 ```
 
 ### Authentication Flow
@@ -163,13 +161,11 @@ Other test users available via API.
 - Request queue for offline mode
 - Auto-retry on reconnect
 
-### AI Chat Assistant (`/chat`, permission `ai.chat.view`)
-- **`src/components/pages/ChatPage.jsx`** - natural-language queries over issues/rooms/guests/departments
-- OpenAI (`gpt-4o-mini`) is called **directly from the browser** using `VITE_OPENAI_API_KEY` — tool calls are proxied through `window.PulseAPI.Chat.callTool` to the backend's `/api/ai/tools/{name}` (see `AiToolsService`/`AiChatController` in the Laravel backend). Note: a `VITE_*` env var is bundled into the client JS and is not actually secret — this key is publicly extractable from the built bundle.
-- Tool-call loop: the model can chain up to `MAX_TOOL_ROUNDS` (5) tool calls in one turn before being forced to a final answer, rather than one fixed round-trip
-- Available tools: `summary`, `room-search`, `guest-search`, `department-stats`, `urgent-issues`
-- Assistant replies render as markdown via `react-markdown` (`MARKDOWN_COMPONENTS` in ChatPage.jsx gives compact overrides matching the chat bubble's type scale)
-- Charts: when a tool result has 3+ comparable categorical values, the system prompt instructs the model to emit a fenced ` ```chart ` block (`{type: "bar"|"donut", title, data}`). `extractChart()` parses and strips it from the displayed/history text; `src/components/ui/MiniChart.jsx` renders it (bar/donut as inline SVG; a `line` type exists but currently falls back to bar since no tool returns time-series data yet)
+### MCP Endpoint (`api/mcp.js`)
+- Vercel serverless function exposing GuestPulse's AI tools over MCP streamable-HTTP, replacing the former in-app chat assistant
+- Access gated by a `?key=` query param checked against `MCP_ACCESS_KEY`; authenticates to the Laravel API as a dedicated service account (`PULSE_MCP_EMAIL`/`PULSE_MCP_PASSWORD`) rather than user auth
+- Proxies to the same backend endpoints as before: `POST /api/ai/tools/{name}` (see `AiToolsService`/`AiChatController` in the Laravel backend)
+- Available tools: `summary`, `room-search`, `guest-search`, `department-stats`, `urgent-issues`, `issue-detail`
 
 ## Permission System
 
@@ -283,7 +279,6 @@ matchPath('/issues/:id', path); // Pattern matching with params
 | `/admin/roles` | PageAdminRoles | `admin.roles.view` |
 | `/admin/departments` | PageAdminDepartments | `admin.departments.view` |
 | `/admin/issue-types` | PageAdminIssueTypes | `admin.issue-types.view` |
-| `/chat` | PageChat | `ai.chat.view` |
 | `/profile` | PageProfile | - |
 
 ## Type Definitions
