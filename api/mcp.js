@@ -113,6 +113,17 @@ function buildServer() {
     }),
   );
 
+  server.tool(
+    "issue-detail",
+    "Full details of a single complaint/issue by id, including comments.",
+    {
+      id: z.number(),
+    },
+    async (args) => ({
+      content: [{ type: "text", text: JSON.stringify(await pulseTool("issue-detail", args)) }],
+    }),
+  );
+
   return server;
 }
 
